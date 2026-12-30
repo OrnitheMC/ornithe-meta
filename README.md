@@ -237,3 +237,30 @@ Downloads a zip file with the launcher's profile json, and the dummy jar. To be 
 ### /v2/versions/loader/:game_version/:loader_version/server/json
 
 Returns the JSON file in format of the launcher JSON, but with the server's main class.
+
+## Checking a Guava upgrade
+
+The v3 library endpoints read upgrade rules from the deployment's `library-upgrades-v3.json`.
+An inclusive `"maxGameVersion": "1.5.2"` limits a rule to versions through 1.5.2.
+Before extending Guava to later versions, check the legacy calls reported in
+[#14](https://github.com/OrnitheMC/ornithe-meta/issues/14) against local candidate jars.
+Run this from the repository root with JDK 11 or newer, substituting your jar paths.
+
+```sh
+java src/test/java/net/ornithemc/meta/web/GuavaCompatibility.java guava-19.0.jar guava-33.5.0-jre.jar
+```
+
+The check lists every unresolved call per jar and exits with status 1 if any fail.
+It requires no game files. Each row below lists **additional** failures.
+
+| Guava jars checked | Calls that stop linking |
+| --- | --- |
+| 14.0, 19.0 | None of the five |
+| 20.0 | `Iterators.emptyIterator()` becomes inaccessible |
+| 21.0, 25.1-jre | `Objects.firstNonNull(Object, Object)`, `Objects.toStringHelper(Object)` |
+| 26.0-jre, 27.1-jre | `Futures.addCallback(ListenableFuture, FutureCallback)` |
+| 28.0-jre, 32.0.1-jre, 33.5.0-jre | `Futures.immediateFailedCheckedFuture(Exception)` |
+
+Both 32.0.1-jre and 33.5.0-jre fail all five checks, so a blanket upgrade would
+break callers that still use these signatures. A passing result only covers these
+calls. Test the targeted game versions, including opening a world, before changing the rule.
